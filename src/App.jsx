@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { SCENARIOS, getScenario, incidentIndexAt } from './scenarios.js';
 const FactoryView = lazy(() => import('./FactoryView.jsx'));
 const preloadFactoryView = () => import('./FactoryView.jsx').catch(() => null);
 import {
@@ -42,7 +43,7 @@ const rankOf = (ranks, id) => Math.max(0, Number(ranks?.[id]) || 0);
 const SAVE_KEY = 'nvidia-ai-foundry-tycoon-save-v1';
 
 function normalizeSavedGame(saved) {
-  if (!saved || ![1, 2, 3].includes(saved.version)) return null;
+  if (!saved || ![1, 2, 3, 4].includes(saved.version)) return null;
   const numberOr = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback;
   const progress = clamp(numberOr(saved.progress, 12), 0, 100);
   const levels = Array.isArray(saved.levels) && saved.levels.length === 4
@@ -71,6 +72,8 @@ function normalizeSavedGame(saved) {
     overclock: Boolean(saved.overclock),
     elapsed: Math.max(0, Math.floor(numberOr(saved.elapsed, 0))),
     event,
+    scenarioId: getScenario(saved.scenarioId).id,
+    incidentCursor: saved.version >= 4 ? Math.max(0, Math.floor(numberOr(saved.incidentCursor, 0))) : Math.floor(Math.max(0, numberOr(saved.elapsed, 0)) / 24),
     goalId: ['speed', 'cool', 'diagnostics'].includes(saved.goalId) ? saved.goalId : 'speed',
     maxTemperature: clamp(numberOr(saved.maxTemperature, numberOr(saved.temperature, 41.8)), 35, 108),
     diagnosesSolved: Math.max(0, Math.floor(numberOr(saved.diagnosesSolved, 0))),
@@ -112,6 +115,8 @@ function App() {
   const [paused, setPaused] = useState(() => Boolean(initialSave?.started));
   const [finished, setFinished] = useState(() => Boolean(initialSave?.finished));
   const [goalId, setGoalId] = useState(() => initialSave?.goalId ?? 'speed');
+  const [scenarioId, setScenarioId] = useState(() => initialSave?.scenarioId ?? 'classic');
+  const [incidentCursor, setIncidentCursor] = useState(() => initialSave?.incidentCursor ?? 0);
   const [maxTemperature, setMaxTemperature] = useState(() => initialSave?.maxTemperature ?? initialSave?.temperature ?? 41.8);
   const [diagnosesSolved, setDiagnosesSolved] = useState(() => initialSave?.diagnosesSolved ?? 0);
   const [diagnosesMistakes, setDiagnosesMistakes] = useState(() => initialSave?.diagnosesMistakes ?? 0);
@@ -122,6 +127,7 @@ function App() {
   const tempRef = useRef(initialSave?.temperature ?? 41.8);
   const rubinRef = useRef(initialSave?.rubins ?? 18);
   const eventRef = useRef(initialSave?.event ?? null);
+  const incidentCursorRef = useRef(initialSave?.incidentCursor ?? 0);
   const maxTemperatureRef = useRef(initialSave?.maxTemperature ?? initialSave?.temperature ?? 41.8);
   const finishAwardedRef = useRef(Boolean(initialSave?.finished));
   const toastTimer = useRef();
@@ -129,6 +135,7 @@ function App() {
   const panelId = selected ?? 0;
   const activeStation = STATIONS[panelId];
   const activeGoal = GOALS.find((goal) => goal.id === goalId) ?? GOALS[0];
+  const activeScenario = getScenario(scenarioId);
   const goalMet = activeGoal.id === 'speed' ? elapsed <= activeGoal.target : activeGoal.id === 'cool' ? maxTemperature <= activeGoal.target : diagnosesSolved >= activeGoal.target && diagnosesMistakes === 0;
   const goalStatus = finished ? (goalMet ? '已達成' : '未達成') : activeGoal.id === 'speed' ? `剩餘 ${Math.max(0, activeGoal.target - elapsed)} 秒` : activeGoal.id === 'cool' ? `峰值 ${maxTemperature.toFixed(0)}°C / ${activeGoal.target}°C` : `診斷 ${diagnosesSolved}/${activeGoal.target} · 誤判 ${diagnosesMistakes}`;
   const efficiency = temperature >= 98 ? 52 : temperature >= 90 ? 78 : event?.station === panelId ? 61 : 100;
@@ -188,7 +195,9 @@ function App() {
       setTemperature(nextTemp);
       setMaxTemperature(maxTemperatureRef.current);
       if (next >= 18 && next % 24 === 0 && !eventRef.current) {
-        const incidentEvent = INCIDENTS[Math.floor(next / 24 - 1) % INCIDENTS.length];
+        const incidentEvent = INCIDENTS[incidentIndexAt(scenarioId, incidentCursorRef.current)];
+        incidentCursorRef.current += 1;
+        setIncidentCursor(incidentCursorRef.current);
         const newEvent = { ...incidentEvent, id: `${next}-${incidentEvent.station}`, issuedAt: next };
         eventRef.current = newEvent;
         setEvent(newEvent);
@@ -200,18 +209,18 @@ function App() {
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [started, paused, finished, overclock, levels, wisdomRanks]);
+  }, [started, paused, finished, overclock, levels, wisdomRanks, scenarioId]);
 
   useEffect(() => {
     try {
       window.localStorage.setItem(SAVE_KEY, JSON.stringify({
-        version: 3, started, money, flops, cooling, temperature, progress, rubins,
-        levels, wisdomPoints, wisdomRanks, wisdomMilestones, overclock, elapsed, event, finished, goalId, maxTemperature, diagnosesSolved, diagnosesMistakes,
+        version: 4, started, money, flops, cooling, temperature, progress, rubins,
+        levels, wisdomPoints, wisdomRanks, wisdomMilestones, overclock, elapsed, event, finished, goalId, maxTemperature, diagnosesSolved, diagnosesMistakes, scenarioId, incidentCursor,
       }));
     } catch {
       // Storage may be unavailable in private or restricted browsing modes.
     }
-  }, [started, money, flops, cooling, temperature, progress, rubins, levels, wisdomPoints, wisdomRanks, wisdomMilestones, overclock, elapsed, event, finished, goalId, maxTemperature, diagnosesSolved, diagnosesMistakes]);
+  }, [started, money, flops, cooling, temperature, progress, rubins, levels, wisdomPoints, wisdomRanks, wisdomMilestones, overclock, elapsed, event, finished, goalId, maxTemperature, diagnosesSolved, diagnosesMistakes, scenarioId, incidentCursor]);
 
   useEffect(() => {
     if (progress < 100 || finished || finishAwardedRef.current) return;
@@ -288,11 +297,36 @@ function App() {
   };
 
   const resetGame = () => {
+    if (started && !finished && !window.confirm('重新挑戰會清除目前這一局的進度與研究。建議先匯出備份；確定要重新開始嗎？')) return;
     setStarted(false); setMoney(1840); setFlops(42.8); setCooling(46); setTemperature(41.8); setMaxTemperature(41.8); maxTemperatureRef.current = 41.8;
     setProgress(12); progressRef.current = 12; setRubins(18); rubinRef.current = 18; tempRef.current = 41.8; setLevels([1, 1, 1, 1]); setWisdomPoints(0); setWisdomRanks(Object.fromEntries(RESEARCH.map((node) => [node.id, 0]))); setWisdomMilestones([]); wisdomMilestonesRef.current = []; setResearchOpen(false); setDiagnosesSolved(0); setDiagnosesMistakes(0); finishAwardedRef.current = false;
-    setOverclock(false); setElapsed(0); tickRef.current = 0; eventRef.current = null; setEvent(null);
+    setOverclock(false); setElapsed(0); tickRef.current = 0; eventRef.current = null; setEvent(null); incidentCursorRef.current = 0; setIncidentCursor(0);
     setDiagnosticOpen(false); setDiagnosticMsg(''); setDiagnosticChoice(null); setPaused(false); setSelected(null);
     setFinished(false); setVictoryOpen(false); setToast('');
+  };
+
+  const chooseScenario = (id) => {
+    const scenario = getScenario(id);
+    setScenarioId(scenario.id);
+    setGoalId(scenario.goalId);
+  };
+
+  const launchScenario = () => {
+    const start = activeScenario.start;
+    setMoney(start.money); setFlops(start.flops); setCooling(start.cooling);
+    setTemperature(start.temperature); tempRef.current = start.temperature;
+    setMaxTemperature(start.temperature); maxTemperatureRef.current = start.temperature;
+    setProgress(start.progress); progressRef.current = start.progress;
+    setRubins(start.rubins); rubinRef.current = start.rubins;
+    setLevels([...start.levels]); setWisdomPoints(0); setWisdomRanks({});
+    setWisdomMilestones([]); wisdomMilestonesRef.current = [];
+    setElapsed(0); tickRef.current = 0; setEvent(null); eventRef.current = null;
+    setIncidentCursor(0); incidentCursorRef.current = 0;
+    setDiagnosesSolved(0); setDiagnosesMistakes(0); finishAwardedRef.current = false;
+    setOverclock(false); setFinished(false); setVictoryOpen(false); setSelected(null);
+    setDiagnosticOpen(false); setDiagnosticMsg(''); setDiagnosticChoice(null); setResearchOpen(false);
+    setStarted(true); setPaused(false);
+    showToast(`${activeScenario.title}已啟動 · 產線開始運轉`);
   };
 
   const exportSave = () => {
@@ -342,7 +376,7 @@ function App() {
         return;
       }
       if (!window.confirm('匯入會取代此裝置目前的遊戲進度，並重新載入遊戲。確定要繼續嗎？')) return;
-      window.localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 3, ...normalized }));
+      window.localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 4, ...normalized }));
       window.location.reload();
     } catch {
       showToast('無法讀取備份檔，請選擇有效的 JSON 進度檔');
@@ -384,7 +418,7 @@ function App() {
           <div className="hud-card progress-card"><div className="hud-card-head"><span className="hud-icon purple"><Sparkles size={16} /></span><span>Nemotron 訓練</span><span className="hud-live">{modelStatus}</span></div><div className="progress-heading"><div className="hud-value">{progress.toFixed(1)}<small>%</small></div><span className="progress-goal">目標 100%</span></div><div className="meter-track model-meter"><i style={{ width: `${progress}%` }} /></div><div className="hud-foot"><span>加碼：{activeGoal.title}</span><span>{goalStatus}</span></div></div>
         </section>
 
-        <div className="scene-status"><span className="scene-pip" />3D 廠區全景 <span className="scene-divider">/</span> 4 座工作站 <span className="scene-divider">/</span> {String(Math.floor(elapsed / 60)).padStart(2, '0')}:{String(elapsed % 60).padStart(2, '0')}<span className="scene-hint">拖曳旋轉 · 滾輪縮放 · 點擊機台聚焦</span></div>
+        <div className="scene-status"><span className="scene-pip" />{activeScenario.title} <span className="scene-divider">/</span> 4 座工作站 <span className="scene-divider">/</span> {String(Math.floor(elapsed / 60)).padStart(2, '0')}:{String(elapsed % 60).padStart(2, '0')}<span className="scene-hint">拖曳旋轉 · 滾輪縮放 · 點擊機台聚焦</span></div>
 
         {event && <button className="incident-banner" onClick={() => { setSelected(event.station); setDiagnosticOpen(true); }}><span className="incident-icon"><AlertTriangle size={16} /></span><span><small>工程警報 · {STATIONS[event.station].short}</small><b>{event.title}</b></span><ChevronRight size={16} /></button>}
 
@@ -433,8 +467,13 @@ function App() {
             <h1>建造你的<br /><em>AI 算力帝國</em></h1>
             <p className="briefing-desc">從 Vera Rubin 晶圓封裝出發，鍛造 CUDA 核心、出貨 AI 工作站，最後訓練下一代 Nemotron 模型。</p>
             <div className="mission-goal"><div className="goal-emblem"><Sparkles size={20} /></div><div><span>主要任務</span><b>累積 AI 智慧點數，完成 Nemotron 模型訓練</b></div><span className="goal-percent">100%</span></div>
+            <section className="scenario-picker" aria-label="選擇任務情境">
+              <div className="scenario-heading"><b>選擇任務情境</b><span>每次挑戰皆從所選情境重新開始</span></div>
+              <div className="scenario-options" role="radiogroup" aria-label="任務情境">{SCENARIOS.map((scenario) => <button key={scenario.id} type="button" role="radio" aria-checked={scenarioId === scenario.id} className={`scenario-option ${scenarioId === scenario.id ? 'selected' : ''}`} onClick={() => chooseScenario(scenario.id)}><b>{scenario.title}</b><small>{scenario.label}</small></button>)}</div>
+              <div className="scenario-details" aria-live="polite"><p>{activeScenario.description}</p><div><span>起始資金 <b>${moneyText(activeScenario.start.money)}</b></span><span>Rubin <b>{activeScenario.start.rubins}</b></span><span>溫度 <b>{activeScenario.start.temperature}°C</b></span><span>訓練 <b>{activeScenario.start.progress}%</b></span></div><small>故障順序：{activeScenario.sequenceLabel} ⋯</small></div>
+            </section>
             <section className="optional-goals" aria-label="選擇可選目標"><div className="optional-goals-heading"><b>加碼目標</b><span>完成主線後另獲獎勵</span></div><div className="goal-options" role="radiogroup" aria-label="加碼目標">{GOALS.map((goal) => <button key={goal.id} type="button" role="radio" aria-checked={goalId === goal.id} className={`goal-option ${goalId === goal.id ? 'selected' : ''}`} onClick={() => setGoalId(goal.id)}><b>{goal.title}</b><small>{goal.description}</small><span>+$ {moneyText(goal.reward)}</span></button>)}</div></section>
-            <div className="briefing-actions"><button className="launch-button" onPointerEnter={preloadFactoryView} onFocus={preloadFactoryView} onClick={() => { setStarted(true); setPaused(false); showToast('AI 工廠已啟動 · 產線開始運轉'); }}><Play size={17} fill="currentColor" />啟動 AI 工廠<ChevronRight size={17} /></button><span>主線約 4–6 分鐘</span></div>
+            <div className="briefing-actions"><button className="launch-button" onPointerEnter={preloadFactoryView} onFocus={preloadFactoryView} onClick={launchScenario}><Play size={17} fill="currentColor" />啟動 AI 工廠<ChevronRight size={17} /></button><span>主線約 4–6 分鐘</span></div>
             <div className="briefing-foot"><span><ShieldCheck size={13} />本遊戲為互動式模擬體驗</span><span>無需註冊 · 進度自動儲存於此裝置</span></div>
           </div>
           <div className="briefing-right">
@@ -453,7 +492,7 @@ function App() {
 
       {finished && victoryOpen && <div className="completion-scrim">
         <section className="completion-card" role="dialog" aria-modal="true" aria-labelledby="completion-title">
-          <div className="completion-kicker"><span className="completion-kicker-dot" />任務完成 · 01 號廠區</div>
+          <div className="completion-kicker"><span className="completion-kicker-dot" />任務完成 · {activeScenario.title}</div>
           <div className="completion-emblem"><Trophy size={27} /></div>
           <h2 id="completion-title">Nemotron 模型訓練完成</h2>
           <p>四座工作站已完成算力接力，AI 工廠達成主要任務。</p>
@@ -465,7 +504,7 @@ function App() {
           <div className="completion-reward"><Sparkles size={16} /><span>主線完成獎勵</span><b>+$1,200</b></div>
           <div className={`completion-objective ${goalMet ? 'achieved' : ''}`}><span>加碼目標：{activeGoal.title}</span><b>{goalMet ? `達成 · +$${moneyText(activeGoal.reward)}` : '未達成'}</b><small>{activeGoal.description} · 最高溫 {maxTemperature.toFixed(1)}°C · 正確診斷 {diagnosesSolved} 次 · 誤判 {diagnosesMistakes} 次</small></div>
           <div className="completion-actions">
-            <button className="completion-replay" onClick={resetGame}><RotateCcw size={15} />重新挑戰</button>
+            <button className="completion-replay" onClick={resetGame}><RotateCcw size={15} />選擇情境再挑戰</button>
             <button className="completion-close" onClick={() => setVictoryOpen(false)}>繼續檢視廠區<ChevronRight size={15} /></button>
           </div>
         </section>

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build --outDir /workspace/nvidia-ai-foundry-tycoon-deploy --emptyOutDir",
+    "test": "node --test",
     "preview": "vite preview --host 0.0.0.0 --outDir /workspace/nvidia-ai-foundry-tycoon-deploy"
   },
   "dependencies": {

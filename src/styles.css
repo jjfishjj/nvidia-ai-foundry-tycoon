@@ -118,3 +118,23 @@
   .incident-banner{top:211px}
 }
 @media(max-width:360px) and (max-height:760px){.brand-title span{display:none}}
+
+/* 可重玩的任務情境 */
+.briefing-overlay{overflow-y:auto;overscroll-behavior:contain;align-items:start}
+.briefing-card{margin:auto;flex-shrink:0}
+.briefing-kicker{margin-top:22px}
+.briefing-left h1{font-size:37px;margin:12px 0 9px}
+.mission-goal{margin-top:15px}
+.scenario-picker{margin-top:12px;padding:10px;border:1px solid rgba(157,193,119,.18);border-radius:8px;background:rgba(9,15,13,.46)}
+.scenario-heading{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:7px}
+.scenario-heading b{color:#bad69d;font-size:9px;letter-spacing:.06em}
+.scenario-heading span{color:#829087;font-size:7px}
+.scenario-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.scenario-option{min-width:0;display:grid;gap:3px;padding:8px;border:1px solid rgba(174,197,173,.14);border-radius:6px;background:rgba(255,255,255,.025);text-align:left;cursor:pointer}
+.scenario-option:hover{border-color:rgba(126,193,67,.45)}
+.scenario-option.selected{border-color:rgba(143,214,75,.65);background:linear-gradient(135deg,rgba(82,132,31,.28),rgba(33,53,24,.18));box-shadow:inset 0 0 0 1px rgba(118,185,0,.1)}
+.scenario-option b{color:#e0efd4;font-size:10px}.scenario-option small{color:#94a990;font-size:8px}
+.scenario-details{margin-top:8px;color:#a7b5a5;font-size:8px;line-height:1.6}
+.scenario-details p{margin:0 0 4px}.scenario-details>div{display:flex;flex-wrap:wrap;gap:3px 12px}.scenario-details b{color:#d0e9b7}.scenario-details small{display:block;margin-top:3px;color:#8aa97f;font-size:8px}
+@media(max-width:700px){.briefing-kicker{margin-top:12px}.briefing-left h1{font-size:30px}.scenario-picker{margin-top:9px;padding:8px}.scenario-heading b{font-size:8px}.scenario-heading span{font-size:6px}.scenario-options{gap:4px}.scenario-option{padding:7px 6px}.scenario-option b{font-size:9px}.scenario-option small,.scenario-details,.scenario-details small{font-size:7px}.scenario-details>div{gap:2px 8px}}
+@media(max-height:620px){.briefing-kicker{margin-top:6px}.briefing-left h1{font-size:26px}.scenario-picker{margin-top:6px;padding:7px}.scenario-option{padding:5px 7px}.scenario-details{margin-top:5px}}
