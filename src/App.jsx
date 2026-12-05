@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { SCENARIOS, getScenario, incidentIndexAt } from './scenarios.js';
+import GreenInferencePanel from './GreenInferencePanel.jsx';
 const FactoryView = lazy(() => import('./FactoryView.jsx'));
 const preloadFactoryView = () => import('./FactoryView.jsx').catch(() => null);
 import {
@@ -104,6 +105,7 @@ function App() {
   const [wisdomRanks, setWisdomRanks] = useState(() => initialSave?.wisdomRanks ?? {});
   const [wisdomMilestones, setWisdomMilestones] = useState(() => initialSave?.wisdomMilestones ?? []);
   const [researchOpen, setResearchOpen] = useState(false);
+  const [greenInferenceOpen, setGreenInferenceOpen] = useState(false);
   const [overclock, setOverclock] = useState(() => initialSave?.overclock ?? false);
   const [selected, setSelected] = useState(null);
   const [event, setEvent] = useState(() => initialSave?.event ?? null);
@@ -402,6 +404,7 @@ function App() {
           <div className="topbar-center"><span className="system-pill"><span className="live-dot" />工廠系統在線</span><span className="build-code">指揮中心 <b>／</b> 01 號廠區</span></div>
           <div className="topbar-actions">
             <button className="research-launch" onClick={() => setResearchOpen(true)} disabled={!started} aria-label={`開啟研究樹，擁有 ${wisdomPoints} 點 AI 智慧`}><Atom size={14} /><span>研究樹</span><b>{wisdomPoints}</b></button>
+            <button className="green-benchmark-launch" onClick={() => setGreenInferenceOpen(true)} disabled={!started} aria-label="開啟綠色推論儀表板：歷史樣本，非即時 GPU 數據" title="Green Inference 歷史樣本（非即時 GPU 數據）"><Activity size={14} /><span>推論基準</span><b>樣本</b></button>
             <button className="icon-button" title="匯出遊戲進度" aria-label="匯出遊戲進度" onClick={exportSave}><Download size={15} /></button>
             <button className="icon-button" title="匯入遊戲進度" aria-label="匯入遊戲進度" onClick={() => saveImportRef.current?.click()}><Upload size={15} /></button>
             <input ref={saveImportRef} className="sr-only" type="file" accept=".json,application/json" aria-label="選擇工廠進度備份檔" onChange={importSave} />
@@ -558,6 +561,7 @@ function App() {
         </section>
       </div>}
 
+      {greenInferenceOpen && <GreenInferencePanel onClose={() => setGreenInferenceOpen(false)} />}
       {toast && <div className="toast"><span><Check size={14} /></span>{toast}</div>}
     </main>
   );
